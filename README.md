@@ -1,44 +1,66 @@
 # X / Twitter Share Menu Reorder
 
-A tiny Chrome extension that swaps the position of **Copy link** and **Send via Chat**
-in the share popup that opens when you click the share button on X (Twitter).
-
-Before → After:
+A tiny Chrome/Edge extension that swaps the position of **Copy link** and
+**Send via Chat** in the share popup on X (Twitter), so that **Copy link**
+sits on top.
 
 ```
-Send via Chat           Copy link
-Copy link        →      Send via Chat
-Share post via …        Share post via …
-Post Video              Post Video
-Download video          Download video
+ Before                After
+ ───────────────       ───────────────
+ Send via Chat         Copy link
+ Copy link        →    Send via Chat
+ Share post via …      Share post via …
+ Post Video            Post Video
+ Download video        Download video
 ```
 
-## How to install (load unpacked)
+> Unofficial. Not affiliated with, endorsed by, or sponsored by X Corp.
 
-1. Open Chrome and go to `chrome://extensions`.
-2. Turn on **Developer mode** (top-right toggle).
-3. Click **Load unpacked**.
-4. Select this folder (`twitter_fmm`).
-5. Open [x.com](https://x.com), click a post's share button — **Copy link** is now first.
+## Install (load unpacked)
 
-After editing any file, click the **reload** (↻) icon on the extension card in
-`chrome://extensions`, then refresh the X tab.
+This extension is distributed as source — install it in a few seconds:
+
+1. **Download the code**
+   - Click the green **Code** button on GitHub → **Download ZIP**, then unzip it.
+   - *(or)* `git clone https://github.com/RedNoyz/twitter-share-reorder.git`
+2. Open your browser's extensions page:
+   - Chrome: `chrome://extensions`
+   - Edge: `edge://extensions`
+3. Turn on **Developer mode** (toggle, top-right in Chrome / left sidebar in Edge).
+4. Click **Load unpacked** and select the unzipped folder (the one containing
+   `manifest.json`).
+5. Go to [x.com](https://x.com), click a post's share button — **Copy link** is
+   now first. ✅
+
+After editing any file, click the **reload ↻** icon on the extension card, then
+refresh the X tab.
 
 ## How it works
 
-X builds the share menu on the fly when you click share. `content.js` uses a
-`MutationObserver` to detect when a `[role="menu"]` containing both items appears,
-then swaps the two items in the DOM. Each menu is processed once (marked with
-`data-fmm-swapped="1"`).
+X builds the share menu on the fly when you click share, so
+[`content.js`](content.js) watches the page with a `MutationObserver`. When the
+menu appears, it finds the **Copy link** and **Send via Chat** rows *by their
+visible text* (not by class names, which X changes often) and swaps them.
 
-No permissions beyond running a content script on `x.com` / `twitter.com`. No
-network access, no data collection.
+Because X is a React app that snaps DOM nodes back to its own order, the swap is
+done with the CSS `order` property on the two flex rows instead of moving the
+nodes — React doesn't manage those inline styles, so the reorder is stable.
+
+- **No network access. No data collection. No tracking.**
+- The only access requested is to run on `x.com` / `twitter.com`.
 
 ## Customizing
 
-To reorder different items, change the matchers near the top of `content.js`:
+To reorder different items, edit the two matchers near the top of
+[`content.js`](content.js):
 
 ```js
-const COPY_RE = /copy link/i;
-const CHAT_RE = /send via/i;
+const COPY_RE = /^copy link$/i;   // "Copy link"
+const CHAT_RE = /^send via\b/i;   // "Send via Chat"
 ```
+
+Set `DEBUG = false` in the same file to silence the console messages.
+
+## License
+
+[MIT](LICENSE)
