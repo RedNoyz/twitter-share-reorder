@@ -3,14 +3,18 @@
  * --------------------------------
  * Puts "Copy link" above "Send via Chat" in the share popup.
  *
- * X is a React app whose menu rows live in a flexbox column. Physically
- * swapping the DOM nodes doesn't stick — React's reconciler restores its own
- * order on the next render. So instead of moving nodes, we set the CSS
- * `order` property on the two rows. React doesn't manage those inline styles,
- * so the reorder is stable, and flexbox does the visual swap for us.
+ * X is a React app. Physically swapping the DOM nodes doesn't stick — React's
+ * reconciler restores its own order on the next render. So instead of moving
+ * nodes, we set the CSS `order` property on the two rows (making their parent
+ * a flex column if it isn't one already). React doesn't manage those inline
+ * styles, so the reorder is stable.
  *
- * Items are located by their visible TEXT, so this keeps working even if X
- * changes its class names / roles.
+ * Items are located by their visible TEXT (with a few wording variants), so
+ * this keeps working when X changes class names, roles or nesting.
+ *
+ * If it ever stops working, open DevTools (F12) → Console, set the level to
+ * include "Verbose", open a share menu and look for "[share-menu-reorder]"
+ * lines — they list the menu items the script saw.
  */
 (() => {
   "use strict";
@@ -19,26 +23,49 @@
   const DEBUG = true;
   const log = (...a) => { if (DEBUG) console.debug("[share-menu-reorder]", ...a); };
 
-  const COPY_RE = /^copy link$/i;   // "Copy link"
-  const CHAT_RE = /^send via\b/i;   // "Send via Chat" / "Send via Direct Message"
+  // Label variants, most specific first.
+  const COPY_RES = [
+    /^copy link$/i,                          // "Copy link"
+    /^copy link to (post|tweet)$/i,          // "Copy link to post"
+    /^copy (the )?link\b/i,                  // any other "Copy link …"
+  ];
+  const CHAT_RES = [
+    /^send via (chat|direct message|dm)$/i,  // "Send via Chat" / "Send via Direct Message"
+    /^(send|share) (via|in|with|to|as) (a )?(chat|direct message|dm|message)\b/i,
+    /^send via\b/i,
+    /^(chat|message|send)$/i,
+  ];
 
-  // X renders all popups/menus inside <div id="layers">.
-  function getRoot() {
-    return document.getElementById("layers") || document.body;
+  const norm = (s) => (s || "").replace(/\s+/g, " ").trim();
+
+  // Containers that can hold the share popup. X normally renders popups in
+  // <div id="layers">, but fall back to any open menu/dialog.
+  function getRoots() {
+    const roots = Array.from(document.querySelectorAll('#layers, [role="menu"], [role="dialog"]'));
+    // Drop roots nested inside another root to avoid scanning twice.
+    return roots.filter((r) => !roots.some((o) => o !== r && o.contains(r)));
   }
 
-  // Smallest element inside `root` whose trimmed text matches `regex`
+  // Smallest element inside `root` whose normalized text matches `regex`
   // (a matching element that contains no other matching element).
   function findSmallest(root, regex) {
     const matches = [];
     const walker = document.createTreeWalker(root, NodeFilter.SHOW_ELEMENT);
     let node;
     while ((node = walker.nextNode())) {
-      const text = (node.textContent || "").trim();
-      if (text && regex.test(text)) matches.push(node);
+      const text = norm(node.textContent);
+      if (text && text.length < 80 && regex.test(text)) matches.push(node);
     }
     for (const el of matches) {
       if (!matches.some((other) => other !== el && el.contains(other))) return el;
+    }
+    return null;
+  }
+
+  function findFirst(root, regexes) {
+    for (const re of regexes) {
+      const el = findSmallest(root, re);
+      if (el) return el;
     }
     return null;
   }
@@ -57,18 +84,43 @@
     return n;
   }
 
-  function tryReorder() {
-    const root = getRoot();
-    const copyLabel = findSmallest(root, COPY_RE);
-    const chatLabel = findSmallest(root, CHAT_RE);
-    if (!copyLabel || !chatLabel) return; // menu not open yet
+  // `order` only works on flex/grid children. If X switched the menu to a
+  // plain block layout, turn it into an equivalent vertical flex column.
+  function ensureFlexColumn(parent) {
+    const display = getComputedStyle(parent).display;
+    if (/flex|grid/.test(display)) return;
+    parent.style.display = "flex";
+    parent.style.flexDirection = "column";
+    log("made menu container a flex column (was display:", display + ")");
+  }
+
+  // Log what a half-matched menu contains, once per menu, to help fix labels.
+  const reported = new WeakSet();
+  function reportUnmatched(root, copyLabel, chatLabel) {
+    const menu = (copyLabel || chatLabel).closest('[role="menu"], [role="dialog"]') || root;
+    if (reported.has(menu)) return;
+    reported.add(menu);
+    const items = Array.from(menu.querySelectorAll('[role="menuitem"]')).map((el) => norm(el.textContent));
+    log(
+      "share menu found but couldn't match both rows.",
+      { copyFound: !!copyLabel, chatFound: !!chatLabel, items: items.length ? items : norm(menu.textContent) }
+    );
+  }
+
+  function reorderIn(root) {
+    const copyLabel = findFirst(root, COPY_RES);
+    const chatLabel = findFirst(root, CHAT_RES);
+    if (!copyLabel && !chatLabel) return false; // no share menu here
+    if (!copyLabel || !chatLabel) { reportUnmatched(root, copyLabel, chatLabel); return false; }
 
     const parent = lowestCommonAncestor(copyLabel, chatLabel);
-    if (!parent) return;
+    if (!parent) return false;
 
     const copyRow = childContaining(parent, copyLabel);
     const chatRow = childContaining(parent, chatLabel);
-    if (!copyRow || !chatRow || copyRow === chatRow) return;
+    if (!copyRow || !chatRow || copyRow === chatRow) return false;
+
+    ensureFlexColumn(parent);
 
     // Give every sibling an explicit order matching its current position, so
     // the rows we don't touch stay put.
@@ -79,12 +131,19 @@
 
     const copyOrder = Number(copyRow.style.order);
     const chatOrder = Number(chatRow.style.order);
-    if (copyOrder < chatOrder) return; // already in the order we want
+    if (copyOrder < chatOrder) return true; // already in the order we want
 
     // Swap just the order values of the two rows.
     copyRow.style.order = String(chatOrder);
     chatRow.style.order = String(copyOrder);
-    log("reordered: Copy link is now above Send via Chat");
+    log("reordered:", JSON.stringify(norm(copyLabel.textContent)), "is now above", JSON.stringify(norm(chatLabel.textContent)));
+    return true;
+  }
+
+  function tryReorder() {
+    for (const root of getRoots()) {
+      if (reorderIn(root)) return;
+    }
   }
 
   // Coalesce bursts of mutations into one check per frame.

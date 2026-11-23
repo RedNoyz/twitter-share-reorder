@@ -1,7 +1,7 @@
 {
   "manifest_version": 3,
   "name": "X / Twitter Share Menu Reorder",
-  "version": "1.1.0",
+  "version": "1.2.0",
   "description": "Swaps the position of \"Copy link\" and \"Send via Chat\" in the X (Twitter) share popup.",
   "content_scripts": [
     {
