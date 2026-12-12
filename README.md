@@ -14,6 +14,10 @@ sits on top.
  Download video        Download video
 ```
 
+It also adds **Copy Image** to the top of the menu you get when right-clicking a
+photo. It copies the original-quality image to your clipboard
+([`copy-image.js`](copy-image.js)).
+
 > Unofficial. Not affiliated with, endorsed by, or sponsored by X Corp.
 
 ## Install (load unpacked)
@@ -46,7 +50,8 @@ Because X is a React app that snaps DOM nodes back to its own order, the swap is
 done with the CSS `order` property on the two flex rows instead of moving the
 nodes — React doesn't manage those inline styles, so the reorder is stable.
 
-- **No network access. No data collection. No tracking.**
+- **No data collection. No tracking.** The only network request is downloading the
+  photo from X's own image server when you click **Copy Image**.
 - The only access requested is to run on `x.com` / `twitter.com`.
 
 ## Customizing
