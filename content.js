@@ -123,20 +123,26 @@
     ensureFlexColumn(parent);
 
     // Give every sibling an explicit order matching its current position, so
-    // the rows we don't touch stay put.
+    // the rows we don't touch stay put. Steps of 10 leave room for added rows.
     const siblings = Array.prototype.filter.call(parent.children, (n) => n.nodeType === 1);
     siblings.forEach((el, i) => {
-      if (el.style.order === "") el.style.order = String(i);
+      if (el.style.order === "") el.style.order = String(i * 10);
     });
 
     const copyOrder = Number(copyRow.style.order);
     const chatOrder = Number(chatRow.style.order);
-    if (copyOrder < chatOrder) return true; // already in the order we want
+    if (copyOrder > chatOrder) {
+      // Swap just the order values of the two rows.
+      copyRow.style.order = String(chatOrder);
+      chatRow.style.order = String(copyOrder);
+      log("reordered:", JSON.stringify(norm(copyLabel.textContent)), "is now above", JSON.stringify(norm(chatLabel.textContent)));
+    }
 
-    // Swap just the order values of the two rows.
-    copyRow.style.order = String(chatOrder);
-    chatRow.style.order = String(copyOrder);
-    log("reordered:", JSON.stringify(norm(copyLabel.textContent)), "is now above", JSON.stringify(norm(chatLabel.textContent)));
+    // Rows this extension adds (e.g. "Download video") go right under Copy link.
+    const after = String(Number(copyRow.style.order) + 5);
+    for (const el of siblings) {
+      if (el.hasAttribute("data-place-after-copy") && el.style.order !== after) el.style.order = after;
+    }
     return true;
   }
 

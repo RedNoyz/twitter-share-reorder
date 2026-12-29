@@ -18,6 +18,11 @@ It also adds **Copy Image** to the top of the menu you get when right-clicking a
 photo. It copies the original-quality image to your clipboard
 ([`copy-image.js`](copy-image.js)).
 
+On posts with a video, the share menu also gets **Download video** right under
+**Copy link**. It saves the highest-quality MP4 that X offers
+([`video-download.js`](video-download.js), with
+[`video-hook.js`](video-hook.js) reading the video list from X's own data).
+
 > Unofficial. Not affiliated with, endorsed by, or sponsored by X Corp.
 
 ## Install (load unpacked)
@@ -50,9 +55,11 @@ Because X is a React app that snaps DOM nodes back to its own order, the swap is
 done with the CSS `order` property on the two flex rows instead of moving the
 nodes — React doesn't manage those inline styles, so the reorder is stable.
 
-- **No data collection. No tracking.** The only network request is downloading the
-  photo from X's own image server when you click **Copy Image**.
-- The only access requested is to run on `x.com` / `twitter.com`.
+- **No data collection. No tracking.** The only network requests are downloading
+  the photo or video from X's own servers when you click **Copy Image** or
+  **Download video**.
+- Access requested: run on `x.com` / `twitter.com`, and the **downloads**
+  permission so videos are saved through the browser's download manager.
 
 ## Customizing
 
